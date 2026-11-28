@@ -32,12 +32,26 @@
       <label>End date <input type="date" name="end_date" value="<%= post.end_date || '' %>"></label>
     </div>
     <p class="hint">Leave dates empty if they're flexible.</p>
-    <div class="row">
-      <label>Location <input name="location" value="<%= post.location || '' %>" maxlength="80" placeholder="City, or Remote"></label>
-      <label>Compensation <input name="compensation" value="<%= post.compensation || '' %>" maxlength="120" placeholder="Paid / Deferred / Credit + meals"></label>
-    </div>
-    <label>How to get in touch
-      <input name="contact" value="<%= post.contact || '' %>" maxlength="160" placeholder="Email, phone or 'message me on my profile'">
+    <fieldset>
+      <legend>Where</legend>
+      <label class="check"><input type="checkbox" name="is_remote" value="1" <%= post.is_remote ? 'checked' : '' %>> <span>Remote / From home</span></label>
+      <div class="row">
+        <label>Country
+          <select name="country">
+            <option value="">— Choose —</option>
+            <% COUNTRIES.forEach(function (c) { %><option <%= post.country === c ? 'selected' : '' %>><%= c %></option><% }) %>
+          </select>
+        </label>
+        <label>City
+          <input name="city" value="<%= post.city || '' %>" maxlength="80" list="known-cities" placeholder="e.g. Haifa">
+          <datalist id="known-cities"><% cities.forEach(function (c) { %><option value="<%= c %>"><% }) %></datalist>
+        </label>
+      </div>
+      <p class="hint">For remote work, the country and city are optional.</p>
+    </fieldset>
+    <label>Compensation <input name="compensation" value="<%= post.compensation || '' %>" maxlength="120" placeholder="Paid / Deferred / Credit + meals"></label>
+    <label>Other ways to get in touch <span class="hint">(optional — members can always send you a DM)</span>
+      <input name="contact" value="<%= post.contact || '' %>" maxlength="160" placeholder="Email or phone">
     </label>
     <div class="form-actions">
       <button class="btn btn-large" type="submit">Pin it to the board</button>

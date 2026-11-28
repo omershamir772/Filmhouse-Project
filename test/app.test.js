@@ -37,7 +37,7 @@ test('POSTs without a CSRF token are rejected, multipart included', async () => 
   }
 });
 
-test('films need a director, cinematographer and editor; @mentions link to profiles', async () => {
+test('films need a director, cinematographer and editor; tagged members confirm before credits link', async () => {
   const dp = ctx.client();
   await dp.signup('lens_lena', { display_name: 'Lena Lens' });
   const director = ctx.client();
@@ -51,29 +51,68 @@ test('films need a director, cinematographer and editor; @mentions link to profi
   assert.strictEqual(missing.status, 422);
   assert.match(missing.text, /needs a credited Editor/);
 
-  const unknown = await director.post('/films', {
-    ...FILM,
-    credit_role: ['Director', 'Cinematographer', 'Editor'],
-    credit_person: ['@dir_dan', '@nobody_here', 'Sam Cutter'],
-  });
-  assert.strictEqual(unknown.status, 422);
-  assert.match(unknown.text, /no FilmHouse member called @nobody_here/);
-
   const ok = await director.post('/films', {
     ...FILM,
     credit_role: ['Director', 'Cinematographer', 'Editor', 'Sound'],
-    credit_person: ['@dir_dan', '@lens_lena', 'Sam Cutter', ''],
+    credit_person: ['@dir_dan', 'Lena Lens', 'Sam Cutter', ''],
+    credit_member: ['', 'lens_lena', '', ''],
   });
   assert.strictEqual(ok.status, 302);
-  const filmPage = await director.get(ok.location);
+  let filmPage = await director.get(ok.location);
   assert.match(filmPage.text, /player\.vimeo\.com\/video\/76979871/);
-  assert.match(filmPage.text, /href="\/u\/lens_lena" class="credit-link">Lena Lens/);
-  assert.match(filmPage.text, /Sam Cutter/);
+  assert.match(filmPage.text, /href="\/u\/dir_dan" class="credit-link">Dan Director/, 'tagging yourself is confirmed straight away');
+  assert.match(filmPage.text, /Lena Lens <small>awaiting confirmation<\/small>/);
+  assert.match(filmPage.text, /Sam Cutter <small>Unregistered crew<\/small>/);
+  assert.doesNotMatch((await dp.get('/u/lens_lena')).text, /Night Bus/, 'not on the filmography until confirmed');
 
-  // The credit shows up in the cinematographer's filmography.
+  // Lena is asked to confirm, and confirms.
+  const inbox = await dp.get('/notifications');
+  assert.match(inbox.text, /credited you as Cinematographer on “Night Bus”/);
+  const credit = await ctx.db.one("SELECT id FROM credits WHERE status = 'pending'");
+  assert.strictEqual((await dp.post(`/credits/${credit.id}/respond`, { answer: 'confirm' })).status, 302);
+  filmPage = await director.get(ok.location);
+  assert.match(filmPage.text, /href="\/u\/lens_lena" class="credit-link">Lena Lens/);
   const profile = await dp.get('/u/lens_lena');
   assert.match(profile.text, /Night Bus/);
   assert.match(profile.text, /Cinematographer/);
+  assert.match((await director.get('/notifications')).text, /Lena Lens confirmed their credit/);
+});
+
+test('unknown @handles and unregistered crew never block an upload', async () => {
+  const c = ctx.client();
+  await c.signup('solo_sol');
+  const res = await c.post('/films', {
+    ...FILM,
+    title: 'Solo Shoot',
+    credit_role: ['Director', 'Cinematographer', 'Editor', 'Other'],
+    credit_person: ['@solo_sol', '@nobody_here', 'Sam Cutter', 'Rex the Dog'],
+    credit_custom: ['', '', '', 'Animal wrangler'],
+  });
+  assert.strictEqual(res.status, 302);
+  const page = await c.get(res.location);
+  assert.match(page.text, /nobody_here <small>Unregistered crew<\/small>/);
+  assert.match(page.text, /<dt>Animal wrangler<\/dt>/);
+});
+
+test('editing a film keeps confirmed and declined credits as they were', async () => {
+  const { id: filmId } = await ctx.db.one("SELECT id FROM films WHERE title = 'Night Bus'");
+  const director = ctx.client();
+  await director.login('dir_dan');
+  const before = await ctx.db.query('SELECT id, status FROM credits WHERE film_id = $1 ORDER BY id', [filmId]);
+  const res = await director.post(`/films/${filmId}`, {
+    ...FILM,
+    runtime: '12:30',
+    country: 'Israel',
+    credit_role: ['Director', 'Cinematographer', 'Editor', 'Sound'],
+    credit_person: ['Dan Director', 'Lena Lens', 'Sam Cutter', 'Mia Mic'],
+    credit_member: ['dir_dan', 'lens_lena', '', ''],
+  });
+  assert.strictEqual(res.status, 302);
+  const after = await ctx.db.query('SELECT id, status FROM credits WHERE film_id = $1 AND name <> $2 ORDER BY id', [filmId, 'Mia Mic']);
+  assert.deepStrictEqual(after, before, 'same rows, same statuses');
+  const film = await ctx.db.one('SELECT runtime_seconds, country FROM films WHERE id = $1', [filmId]);
+  assert.deepStrictEqual(film, { runtime_seconds: 750, country: 'Israel' });
+  assert.match((await director.get(`/films/${filmId}`)).text, /12:30/);
 });
 
 test('recommendations are role-specific, need 200 words, and land on the credited profile', async () => {
@@ -120,10 +159,13 @@ test('bulletin board filters by role, location and overlapping dates', async () 
   const post = (title, extra) =>
     c.post('/board', { kind: 'crew_call', title, description: 'Details', ...extra });
 
-  assert.strictEqual((await post('Need a gaffer in Haifa', { roles: ['Gaffer / Lighting'], location: 'Haifa', start_date: '2099-03-01', end_date: '2099-03-03' })).status, 302);
-  assert.strictEqual((await post('Need sound in Tel Aviv', { roles: ['Sound', 'Editor'], location: 'Tel Aviv', start_date: '2099-06-10', end_date: '2099-06-12' })).status, 302);
-  assert.strictEqual((await post('Flexible editor gig', { roles: 'Editor', location: 'Remote' })).status, 302);
-  assert.strictEqual((await post('Bad dates', { roles: 'Editor', start_date: '2099-05-02', end_date: '2099-05-01' })).status, 422);
+  assert.strictEqual((await post('Need a gaffer in Haifa', { roles: ['Gaffer / Lighting'], country: 'Israel', city: 'Haifa', start_date: '2099-03-01', end_date: '2099-03-03' })).status, 302);
+  assert.strictEqual((await post('Need sound in Tel Aviv', { roles: ['Sound', 'Editor'], country: 'Israel', city: 'Tel Aviv', start_date: '2099-06-10', end_date: '2099-06-12' })).status, 302);
+  assert.strictEqual((await post('Flexible editor gig', { roles: 'Editor', is_remote: '1' })).status, 302);
+  assert.strictEqual((await post('Bad dates', { roles: 'Editor', country: 'Israel', start_date: '2099-05-02', end_date: '2099-05-01' })).status, 422);
+  const nowhere = await post('Nowhere gig', { roles: 'Editor' });
+  assert.strictEqual(nowhere.status, 422);
+  assert.match(nowhere.text, /Remote \/ From home/);
 
   const titles = async (qs) => {
     const { text } = await c.get('/board?' + new URLSearchParams(qs));
@@ -131,7 +173,17 @@ test('bulletin board filters by role, location and overlapping dates', async () 
   };
 
   assert.deepStrictEqual(await titles({ role: 'Editor' }), ['Need sound in Tel Aviv', 'Flexible editor gig']);
-  assert.deepStrictEqual(await titles({ location: 'haifa' }), ['Need a gaffer in Haifa']);
+  assert.deepStrictEqual(await titles({ country: 'Israel', city: 'haifa' }), ['Need a gaffer in Haifa']);
+  assert.deepStrictEqual(await titles({ country: 'Israel' }), ['Need a gaffer in Haifa', 'Need sound in Tel Aviv']);
+  assert.deepStrictEqual(await titles({ country: 'remote' }), ['Flexible editor gig']);
+
+  // The whole card links to the bulletin, and the bulletin page offers a DM next to the contact details.
+  const board = await c.get('/board');
+  assert.match(board.text, /<a href="\/board\/\d+" class="stretched-link">Need a gaffer in Haifa<\/a>/);
+  const reader = ctx.client();
+  await reader.signup('reader_rae');
+  const { id: postId } = await ctx.db.one("SELECT id FROM board_posts WHERE title = 'Need a gaffer in Haifa'");
+  assert.match((await reader.get(`/board/${postId}`)).text, new RegExp(`href="/messages/producer_pat\\?post=${postId}">Send DM`));
   assert.deepStrictEqual(await titles({ from: '2099-03-02', to: '2099-03-31' }), ['Need a gaffer in Haifa', 'Flexible editor gig']);
   assert.deepStrictEqual(await titles({ from: '2099-06-11', role: 'Sound' }), ['Need sound in Tel Aviv']);
   assert.deepStrictEqual(await titles({ kind: 'available' }), []);
@@ -189,10 +241,11 @@ test('home page ranks popular films by recent activity', async () => {
 test('profile settings validate and save the Letterboxd link', async () => {
   const c = ctx.client();
   await c.signup('settings_sam');
-  const bad = await c.post('/settings', { display_name: 'Sam', status: 'Freelancer', letterboxd: 'not valid!' });
+  const bad = await c.post('/settings', { first_name: 'Sam', last_name: 'Settings', status: 'Freelancer', letterboxd: 'not valid!' });
   assert.strictEqual(bad.status, 422);
   const ok = await c.post('/settings', {
-    display_name: 'Sam Settings',
+    first_name: 'Sam',
+    last_name: 'Settings',
     status: 'Freelancer',
     crafts: ['Editor', 'Colorist'],
     location: 'Jerusalem',

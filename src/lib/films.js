@@ -25,16 +25,19 @@ async function creditsForFilm(db, filmId) {
   return rows.sort((a, b) => roleOrder(a.role) - roleOrder(b.role) || a.position - b.position);
 }
 
-// Group credits as [{ role, people: [...] }] in canonical role order.
+// Group credits as [{ role, label, people: [...] }] in canonical role order; "Other" credits are
+// grouped under their custom label.
 function groupCredits(credits) {
   const groups = new Map();
   for (const c of credits) {
-    if (!groups.has(c.role)) groups.set(c.role, []);
-    groups.get(c.role).push(c);
+    const label = c.role === 'Other' && c.custom_role ? c.custom_role : c.role;
+    const key = `${c.role}|${label}`;
+    if (!groups.has(key)) groups.set(key, { role: c.role, label, people: [] });
+    groups.get(key).people.push(c);
   }
-  return [...groups.entries()]
-    .sort(([a], [b]) => roleOrder(a) - roleOrder(b))
-    .map(([role, people]) => ({ role, people, required: REQUIRED_ROLES.includes(role) }));
+  return [...groups.values()]
+    .sort((a, b) => roleOrder(a.role) - roleOrder(b.role))
+    .map((g) => ({ ...g, required: REQUIRED_ROLES.includes(g.role) }));
 }
 
 // Attach a short "dir. X" line to a list of films.

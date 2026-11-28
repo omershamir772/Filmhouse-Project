@@ -6,6 +6,7 @@ const REPORT_TARGETS = {
   recommendation: { table: 'recommendations', owner: 'author_id', label: 'Recommendation' },
   post: { table: 'board_posts', owner: 'author_id', label: 'Bulletin' },
   photo: { table: 'set_photos', owner: 'author_id', label: 'Set photo' },
+  message: { table: 'messages', owner: 'sender_id', label: 'Direct message' },
 };
 
 const REPORT_REASONS = ['Spam or scam', 'Harassment or hate', 'Unsafe or misleading gig', 'Stolen work or false credit', 'Explicit content', 'Something else'];

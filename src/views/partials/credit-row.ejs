@@ -1,0 +1,16 @@
+<%# One row of the credit editor. `row` = { role, custom_role, person, member }. %>
+<div class="credit-row" data-credit-row>
+  <div class="credit-role">
+    <select name="credit_role" aria-label="Role" data-credit-role>
+      <option value="">Role…</option>
+      <% ALL_ROLES.forEach(function (r) { %><option value="<%= r %>" <%= row.role === r ? 'selected' : '' %>><%= r %><%= REQUIRED_ROLES.includes(r) ? ' *' : '' %></option><% }) %>
+    </select>
+    <input name="credit_custom" value="<%= row.custom_role %>" maxlength="60" placeholder="Which role?" aria-label="Custom role" class="credit-custom" <%= row.role === 'Other' ? '' : 'hidden' %>>
+  </div>
+  <div class="credit-person">
+    <input name="credit_person" value="<%= row.person %>" placeholder="Search members or type a name" aria-label="Person" maxlength="80" autocomplete="off" data-member-search>
+    <input type="hidden" name="credit_member" value="<%= row.member %>" data-member-handle>
+    <span class="credit-tag small" data-member-tag><% if (row.member) { %>@<%= row.member %><% } else if (row.person) { %>Unregistered crew<% } %></span>
+  </div>
+  <button type="button" class="icon-button" data-remove-credit aria-label="Remove credit">×</button>
+</div>

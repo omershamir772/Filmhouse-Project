@@ -1,0 +1,25 @@
+<%- include('../partials/head') %>
+<section class="wrap medium page-pad">
+  <p class="eyebrow">Inbox</p>
+  <h1 class="display">Messages</h1>
+  <% if (conversations.length) { %>
+    <ul class="inbox">
+      <% conversations.forEach(function (c) { %>
+        <li>
+          <a class="inbox-row <%= c.unread ? 'is-unread' : '' %>" href="/messages/<%= encodeURIComponent(c.username) %>">
+            <span class="avatar avatar-sm" aria-hidden="true"><%= initials(c.display_name) %></span>
+            <span class="inbox-text">
+              <span class="inbox-name"><%= c.display_name %> <span class="small muted">@<%= c.username %></span></span>
+              <span class="inbox-preview small muted"><%= c.last_mine ? 'You: ' : '' %><%= excerpt(c.last_body, 16) %></span>
+            </span>
+            <span class="inbox-time small muted"><%= timeAgo(c.last_message_at) %></span>
+            <% if (c.unread) { %><span class="dot" aria-label="Unread"></span><% } %>
+          </a>
+        </li>
+      <% }) %>
+    </ul>
+  <% } else { %>
+    <p class="empty">No messages yet. Start a conversation from someone's profile or a bulletin with <strong>Send DM</strong>.</p>
+  <% } %>
+</section>
+<%- include('../partials/foot') %>

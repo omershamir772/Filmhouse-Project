@@ -3,11 +3,14 @@ function wordCount(text) {
   return words ? words.length : 0;
 }
 
-function slugifyUsername(s) {
-  return String(s || '').trim().toLowerCase();
-}
+// Usernames keep the capitalisation people choose (OmerCohen, SIVANtest) but are unique
+// regardless of case (enforced by a unique index on lower(username)). Dots are allowed between
+// other characters, not at the ends or doubled.
+const USERNAME_RE = /^(?=.{3,24}$)[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$/;
 
-const USERNAME_RE = /^[a-z0-9_]{3,24}$/;
+function cleanUsername(s) {
+  return String(s || '').trim().replace(/^@/, '');
+}
 const LETTERBOXD_RE = /^[A-Za-z0-9_]{2,30}$/;
 
 // Accept either a bare Letterboxd username or a full profile URL.
@@ -28,4 +31,4 @@ function toList(value) {
   return Array.isArray(value) ? value : [value];
 }
 
-module.exports = { wordCount, slugifyUsername, USERNAME_RE, parseLetterboxd, isIsoDate, toList };
+module.exports = { wordCount, cleanUsername, USERNAME_RE, parseLetterboxd, isIsoDate, toList };

@@ -1,7 +1,7 @@
 <%- include('../partials/head') %>
 <section class="wrap medium page-pad">
   <% if (welcome) { %>
-    <div class="notice notice-ok"><strong>Welcome to the house!</strong> Tell people what you do so they can find you for their next shoot.</div>
+    <div class="notice notice-ok"><strong>Welcome to FilmHouse!</strong> Tell people what you do so they can find you for their next shoot. Studying or teaching somewhere? Add your institution below, then <a href="/settings/verification">request verification</a> to get a Verified badge.</div>
   <% } else if (saved) { %>
     <div class="notice notice-ok">Profile saved. <a href="/u/<%= currentUser.username %>">View it →</a></div>
   <% } %>
@@ -11,7 +11,10 @@
   <%- include('../partials/errors') %>
   <form method="post" action="/settings" class="card form">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-    <label>Name <input name="display_name" value="<%= form.display_name %>" required maxlength="60"></label>
+    <div class="row">
+      <label>First name <input name="first_name" value="<%= form.first_name %>" required maxlength="40" autocomplete="given-name"></label>
+      <label>Last name <input name="last_name" value="<%= form.last_name %>" required maxlength="40" autocomplete="family-name"></label>
+    </div>
     <fieldset>
       <legend>Status</legend>
       <div class="segmented">
@@ -24,14 +27,48 @@
       <legend>Crafts <span class="hint">— what can people hire you for?</span></legend>
       <div class="check-grid">
         <% ALL_ROLES.forEach(function (r) { %>
-          <label class="check"><input type="checkbox" name="crafts" value="<%= r %>" <%= form.crafts.includes(r) ? 'checked' : '' %>> <span><%= r %></span></label>
+          <label class="check"><input type="checkbox" name="crafts" value="<%= r %>" <%= form.crafts.includes(r) ? 'checked' : '' %> <%- r === 'Other' ? 'data-reveal="craft-other"' : '' %>> <span><%= r %></span></label>
         <% }) %>
       </div>
+      <label id="craft-other" class="reveal">Your other craft <span class="hint">(optional)</span>
+        <input name="craft_other" value="<%= form.craft_other %>" maxlength="60" placeholder="e.g. Drone operator, Puppeteer, Stunt coordinator">
+      </label>
     </fieldset>
-    <div class="row">
-      <label>City <input name="location" value="<%= form.location %>" maxlength="80" placeholder="e.g. Tel Aviv"></label>
-      <label>School / institution <input name="school" value="<%= form.school %>" maxlength="100"></label>
-    </div>
+    <label>City <input name="location" value="<%= form.location %>" maxlength="80" placeholder="e.g. Tel Aviv"></label>
+    <fieldset>
+      <legend>School / institution <span class="hint">— optional</span></legend>
+      <div class="row">
+        <label>Institution
+          <select name="institution_id" data-reveal-value="other" data-reveal-target="institution-other">
+            <option value="" <%= form.institution_choice === '' ? 'selected' : '' %>>— None —</option>
+            <% institutions.forEach(function (i) { %>
+              <option value="<%= i.id %>" <%= form.institution_choice === String(i.id) ? 'selected' : '' %>><%= i.name %><%= i.city ? ' (' + i.city + ')' : '' %></option>
+            <% }) %>
+            <option value="other" <%= form.institution_choice === 'other' ? 'selected' : '' %>>Other — I'll type it</option>
+          </select>
+        </label>
+        <label>Your connection
+          <select name="affiliation">
+            <option value="" <%= !form.affiliation ? 'selected' : '' %>>— Choose —</option>
+            <% Object.keys(AFFILIATIONS).forEach(function (k) { %>
+              <option value="<%= k %>" <%= form.affiliation === k ? 'selected' : '' %>><%= AFFILIATIONS[k] %></option>
+            <% }) %>
+          </select>
+        </label>
+      </div>
+      <label id="institution-other" class="reveal">Institution name
+        <input name="institution_other" value="<%= form.institution_other %>" maxlength="120">
+      </label>
+      <p class="hint">
+        <% if (currentUser.affiliation_verified_at) { %>
+          <span class="badge badge-verified">Verified</span> Your affiliation is verified. Changing it removes the badge until it's checked again.
+        <% } else if (pendingVerification) { %>
+          Your verification request is with a moderator.
+        <% } else { %>
+          Shown as unverified until checked. <a href="/settings/verification">Request verification</a> to get a Verified badge.
+        <% } %>
+      </p>
+    </fieldset>
     <label>About you
       <textarea name="bio" rows="6" maxlength="1500" placeholder="What kind of films do you want to make? Who are your influences?"><%= form.bio %></textarea>
     </label>

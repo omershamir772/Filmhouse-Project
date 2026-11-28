@@ -47,6 +47,10 @@ services:
         sync: false
       - key: BETA_INVITE_CODES         # comma separated; remove for open sign-up
         sync: false
+      - key: YOUTUBE_API_KEY           # optional: YouTube runtimes on the server
+        sync: false
+      - key: FEATURE_FILM_INQUIRE      # "1" to show Inquire on film pages
+        value: "0"
 
 databases:
   - name: filmhouse-db

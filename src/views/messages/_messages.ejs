@@ -1,0 +1,17 @@
+<%# Message bubbles; also returned on their own when the open thread polls for new messages. %>
+<% messages.forEach(function (m) { var mine = m.sender_id === currentUser.id; %>
+  <article class="message <%= mine ? 'message-mine' : 'message-theirs' %>" data-message-id="<%= m.id %>">
+    <% if (m.context) { %>
+      <a class="message-context" href="<%= m.context.href %>"><span><%= m.context.label %></span> <%= m.context.title %></a>
+    <% } %>
+    <% if (m.hidden_at) { %>
+      <p class="message-body muted"><em>This message was removed by a moderator.</em></p>
+    <% } else { %>
+      <div class="message-body"><% paragraphs(m.body).forEach(function (p) { %><p><%= p %></p><% }) %></div>
+    <% } %>
+    <p class="message-meta small muted">
+      <time datetime="<%= new Date(m.created_at).toISOString() %>"><%= timeAgo(m.created_at) %></time>
+      <% if (!mine && !m.hidden_at) { %> · <a href="/report?type=message&amp;id=<%= m.id %>">Report</a><% } %>
+    </p>
+  </article>
+<% }) %>

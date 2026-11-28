@@ -35,6 +35,14 @@ function loadConfig(env = process.env) {
     // During the closed beta, sign-up requires one of these codes. Empty = open sign-up.
     inviteCodes: list(env.BETA_INVITE_CODES),
     minAge: num(env.MIN_AGE, 18),
+    // Sign-up forms submitted faster than this are treated as bots.
+    signupMinSeconds: num(env.SIGNUP_MIN_SECONDS, 3),
+    features: {
+      // Product decision pending: an "Inquire" button on film pages that opens a DM to the uploader.
+      filmInquire: env.FEATURE_FILM_INQUIRE === '1',
+      // Look up runtimes from YouTube's Data API (Vimeo works without a key).
+      youtubeApiKey: env.YOUTUBE_API_KEY || '',
+    },
     // Emergency switch: everyone can read, nobody can change anything.
     readOnly: env.READ_ONLY === '1',
     // Check new passwords against Have I Been Pwned (k-anonymity: only 5 hash characters leave the server).
@@ -47,6 +55,10 @@ function loadConfig(env = process.env) {
       postsPerUser: [20, 24 * 60 * 60],
       uploadsPerUser: [15, 24 * 60 * 60],
       reportsPerUser: [10, 60 * 60],
+      messagesPerUser: [60, 60 * 60],
+      newConversationsPerUser: [20, 24 * 60 * 60],
+      verificationPerUser: [3, 24 * 60 * 60],
+      lookupsPerUser: [300, 60 * 60],
     },
   };
 

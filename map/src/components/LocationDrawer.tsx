@@ -39,7 +39,9 @@ export function LocationDrawer({ location, siteUrl, onClose }: LocationDrawerPro
       ? `${siteUrl}/people?q=${encodeURIComponent(location.name)}`
       : `${siteUrl}/people?location=${encodeURIComponent(location.city)}`
     : '#';
-  const gigsUrl = location ? `${siteUrl}/board?location=${encodeURIComponent(location.city)}` : '#';
+  const gigsUrl = location
+    ? `${siteUrl}/board?country=${encodeURIComponent(location.country)}&city=${encodeURIComponent(location.city)}`
+    : '#';
 
   return (
     <aside

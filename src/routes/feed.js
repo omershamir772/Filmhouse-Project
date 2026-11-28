@@ -28,7 +28,7 @@ function parseUpload(req, res, next) {
 async function myFilms(db, userId) {
   return db.query(
     `SELECT DISTINCT f.id, f.title, f.created_at FROM films f LEFT JOIN credits c ON c.film_id = f.id
-     WHERE f.owner_id = $1 OR c.user_id = $1 ORDER BY f.created_at DESC`,
+     WHERE f.owner_id = $1 OR (c.user_id = $1 AND c.status = 'confirmed') ORDER BY f.created_at DESC`,
     [userId],
   );
 }

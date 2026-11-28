@@ -14,7 +14,8 @@
         <h1 class="display"><%= film.title %></h1>
         <p class="film-facts">
           <% if (film.year) { %><span><%= film.year %></span><% } %>
-          <% if (film.runtime_min) { %><span><%= film.runtime_min %> min</span><% } %>
+          <% if (film.runtime_seconds) { %><span><%= fmtRuntime(film.runtime_seconds) %></span><% } %>
+          <% if (film.country) { %><span><%= film.country %></span><% } %>
           <span>added by <a href="/u/<%= film.owner_username %>"><%= film.owner_name %></a></span>
           <a class="small" href="<%= film.video_url %>" rel="noopener noreferrer" target="_blank">Watch on <%= film.provider === 'vimeo' ? 'Vimeo' : 'YouTube' %> ↗</a>
         </p>
@@ -23,7 +24,26 @@
         <% if (currentUser && currentUser.id === film.owner_id) { %>
           <p><a class="btn btn-ghost btn-small" href="/films/<%= film.id %>/edit">Edit film &amp; credits</a></p>
         <% } else if (currentUser) { %>
-          <p class="small"><a href="/report?type=film&amp;id=<%= film.id %>">Report this film</a></p>
+          <p class="film-actions">
+            <% if (config.features.filmInquire) { %>
+              <%# Product decision pending: opens a DM to the uploader with this film attached. %>
+              <a class="btn btn-small" href="/messages/<%= encodeURIComponent(film.owner_username) %>?film=<%= film.id %>">Inquire</a>
+            <% } %>
+            <a class="small" href="/report?type=film&amp;id=<%= film.id %>">Report this film</a>
+          </p>
+        <% } %>
+        <% if (myPendingCredits.length) { %>
+          <div class="notice">
+            <% myPendingCredits.forEach(function (c) { %>
+              <form method="post" action="/credits/<%= c.id %>/respond" class="pending-credit">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <input type="hidden" name="back" value="film">
+                <span>You were credited as <strong><%= c.role === 'Other' && c.custom_role ? c.custom_role : c.role %></strong>. Is that you?</span>
+                <button class="btn btn-small" name="answer" value="confirm" type="submit">Confirm</button>
+                <button class="link-button" name="answer" value="decline" type="submit">Not me</button>
+              </form>
+            <% }) %>
+          </div>
         <% } %>
       </header>
 
@@ -112,16 +132,16 @@
       <h2 class="credits-title">Credits</h2>
       <dl class="credits">
         <% creditGroups.forEach(function (g) { %>
-          <dt><%= g.role %></dt>
+          <dt><%= g.label %></dt>
           <dd>
-            <% g.people.forEach(function (p, i) { %><% if (p.username) { %><a href="/u/<%= p.username %>" class="credit-link"><%= p.display_name %></a><% } else { %><span class="credit-unlinked" title="Not on FilmHouse yet"><%= p.name %></span><% } %><%= i < g.people.length - 1 ? ', ' : '' %><% }) %>
+            <% g.people.forEach(function (p, i) { var shown = creditDisplay(p); %><% if (shown === 'linked') { %><a href="/u/<%= p.username %>" class="credit-link"><%= p.display_name %></a><% } else if (shown === 'pending') { %><span class="credit-pending" title="Tagged — waiting for them to confirm"><%= p.name %> <small>awaiting confirmation</small></span><% } else if (shown === 'unregistered') { %><span class="credit-unlinked" title="Not on FilmHouse yet"><%= p.name %> <small>Unregistered crew</small></span><% } else { %><span class="credit-unlinked"><%= p.name %></span><% } %><%= i < g.people.length - 1 ? ', ' : '' %><% }) %>
             <% if (currentUser && !isCredited && recRoles.includes(g.role)) { %>
               <a class="credit-rec small" href="?role=<%= encodeURIComponent(g.role) %>#write" title="Recommend the <%= g.role.toLowerCase() %>">✎</a>
             <% } %>
           </dd>
         <% }) %>
       </dl>
-      <p class="small muted">Linked names are FilmHouse members. Grey names haven't joined yet.</p>
+      <p class="small muted">Linked names are FilmHouse members who confirmed their credit. Unregistered crew aren't on FilmHouse yet.</p>
     </aside>
   </div>
 </article>

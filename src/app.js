@@ -5,6 +5,7 @@ const helmet = require('helmet');
 const { sessionMiddleware, verifyCsrf } = require('./lib/auth');
 const { createMailer } = require('./lib/email');
 const { createStorage } = require('./lib/storage');
+const { unreadCounts } = require('./lib/messages');
 const constants = require('./constants');
 
 /**
@@ -18,6 +19,8 @@ function createApp({ config, db, mailer = createMailer(config.email), storage = 
   app.set('trust proxy', config.trustProxy);
   app.disable('x-powered-by');
   Object.assign(app.locals, constants, require('./lib/format'), { db, config, mailer, storage });
+  app.locals.creditDisplay = require('./lib/credits').creditDisplay;
+  app.locals.unread = { messages: 0, notifications: 0 }; // overridden per request for members
   app.locals.mediaUrl = (key) => storage.url(key);
 
   app.use(
@@ -58,6 +61,13 @@ function createApp({ config, db, mailer = createMailer(config.email), storage = 
   app.use(express.urlencoded({ extended: true, limit: '100kb', parameterLimit: 200 }));
   app.use(sessionMiddleware());
 
+  // Badges in the navigation: unread conversations and notifications.
+  app.use(async (req, res, next) => {
+    res.locals.unread = { messages: 0, notifications: 0 };
+    if (req.user && req.method === 'GET' && req.accepts('html')) res.locals.unread = await unreadCounts(db, req.user.id);
+    next();
+  });
+
   app.use((req, res, next) => {
     res.locals.path = req.path;
     res.locals.theme = req.cookies.fh_theme === 'light' ? 'light' : 'dark';
@@ -86,6 +96,10 @@ function createApp({ config, db, mailer = createMailer(config.email), storage = 
   app.use(require('./routes/board'));
   app.use(require('./routes/feed'));
   app.use(require('./routes/moderation'));
+  app.use(require('./routes/verification'));
+  app.use(require('./routes/notifications'));
+  app.use(require('./routes/messages'));
+  app.use(require('./routes/api'));
   app.use(require('./routes/pages'));
   app.use(require('./routes/map'));
 

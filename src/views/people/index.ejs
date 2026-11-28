@@ -25,8 +25,9 @@
           <span class="avatar" aria-hidden="true"><%= initials(p.display_name) %></span>
           <span class="person-name"><%= p.display_name %></span>
           <span class="badge badge-<%= p.status.toLowerCase() %>"><%= p.status %></span>
-          <% if (p.crafts) { %><span class="small muted"><%= p.crafts.split(',').slice(0, 3).join(' · ') %></span><% } %>
-          <span class="small muted"><%= [p.location, p.school].filter(Boolean).join(' — ') %></span>
+          <% if (p.crafts) { %><span class="small muted"><%= craftLabels(p).slice(0, 3).join(' · ') %></span><% } %>
+          <% if (p.school) { %><span class="small muted"><%= affiliationLine(p, AFFILIATIONS) %><% if (p.affiliation_verified_at) { %> <span class="badge badge-verified">Verified</span><% } %></span><% } %>
+          <% if (p.location) { %><span class="small muted"><%= p.location %></span><% } %>
           <span class="small"><%= p.film_count %> <%= p.film_count === 1 ? 'credit' : 'credits' %></span>
         </a>
       <% }) %>

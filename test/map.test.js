@@ -20,13 +20,13 @@ test.describe('world map page', () => {
 
   test('serves the built React app with the visitor in its context', { skip: !built && 'map not built (npm run build)' }, async () => {
     const c = ctx.client();
-    await c.signup('map_maya', { display_name: '</script><b>Maya' });
+    await c.signup('map_maya', { display_name: '</script><b>Maya Map' });
     const res = await c.get('/map');
     assert.strictEqual(res.status, 200);
     assert.match(res.text, /<script type="module" src="\/static\/map\/assets\/index-[\w-]+\.js"><\/script>/);
     const json = res.text.match(/<script id="filmhouse-map-context" type="application\/json">(.*?)<\/script>/)[1];
     assert.doesNotMatch(json, /</, 'context JSON cannot break out of its script tag');
-    assert.deepStrictEqual(JSON.parse(json).user, { username: 'map_maya', displayName: '</script><b>Maya' });
+    assert.deepStrictEqual(JSON.parse(json).user, { username: 'map_maya', displayName: '</script><b>Maya Map' });
 
     const asset = res.text.match(/src="(\/static\/map\/assets\/[^"]+)"/)[1];
     assert.strictEqual((await c.get(asset)).status, 200);

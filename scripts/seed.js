@@ -22,37 +22,46 @@ const DEMO_PASSWORD = 'filmhouse-demo';
 const ADMIN = 'noa';
 
 const people = [
-  ['noa', 'Noa Ben-David', 'Student', 'Director,Writer', 'Tel Aviv', 'Sam Spiegel Film School', 'noabd', 'Writer-director drawn to quiet family dramas and long takes. Currently prepping my thesis film about my grandmother\'s bakery.'],
+  ['noa', 'Noa Ben-David', 'Student', 'Director,Writer', 'Tel Aviv', 'Sam Spiegel Film & Television School', 'noabd', 'Writer-director drawn to quiet family dramas and long takes. Currently prepping my thesis film about my grandmother\'s bakery.'],
   ['eli_dp', 'Eli Marchetti', 'Freelancer', 'Cinematographer,Gaffer / Lighting', 'Rome', '', 'elimarchetti', 'Cinematographer. 16mm whenever the budget allows, natural light whenever the schedule allows. Own a small lighting kit and a very patient car.'],
   ['maya_cuts', 'Maya Okafor', 'Alumni', 'Editor,Colorist', 'London', 'National Film and Television School', '', 'Editor and colourist. I believe most films are found in the edit, and most edits are found at 3 a.m.'],
   ['jonah_sound', 'Jonah Weiss', 'Student', 'Sound,Composer', 'Berlin', 'dffb', 'jonahweiss', 'Location sound, sound design and the occasional score. I collect room tones the way other people collect stamps.'],
   ['ines', 'Inês Carvalho', 'Freelancer', 'Production Design / Art,Costume', 'Lisbon', '', '', 'Production designer. Flea markets are my research library.'],
-  ['tomas', 'Tomás Rivera', 'Student', 'Director,Producer,Assistant Director', 'Mexico City', 'CCC', 'tomasrivera', 'Producer-director. I like films with a lot of people in them, and schedules that somehow work.'],
+  ['tomas', 'Tomás Rivera', 'Student', 'Director,Producer,Assistant Director', 'Mexico City', 'Centro de Capacitación Cinematográfica', 'tomasrivera', 'Producer-director. I like films with a lot of people in them, and schedules that somehow work.'],
   ['ada_writes', 'Ada Lindqvist', 'Alumni', 'Writer,Director', 'Stockholm', 'Stockholm University of the Arts', 'adalindqvist', 'Screenwriter. Ghosts, winters and siblings, usually all three.'],
   ['filmschool', 'Harbour Film School', 'Institution', '', 'Haifa', 'Harbour Film School', '', 'A small independent film school by the sea. We post our graduation films and crew calls for student productions here.'],
 ];
 
+// Institution connection and whether a moderator has verified it.
+const affiliations = {
+  noa: ['student', true],
+  maya_cuts: ['alumni', true],
+  jonah_sound: ['student', false],
+  tomas: ['student', false],
+  ada_writes: ['alumni', false],
+};
+
 const films = [
   {
-    owner: 'noa', title: 'The Last Loaf', year: 2025, runtime: 14,
+    owner: 'noa', title: 'The Last Loaf', year: 2025, runtime: 852, country: 'Israel',
     url: 'https://www.youtube.com/watch?v=eRsGyueVLvQ',
     logline: 'On the final night before her family\'s bakery closes, a girl tries to remember her grandmother\'s recipe by heart.',
     credits: [['Director', 'noa'], ['Writer', 'noa'], ['Cinematographer', 'eli_dp'], ['Editor', 'maya_cuts'], ['Sound', 'jonah_sound'], ['Production Design / Art', 'ines'], ['Producer', 'Dana Levi']],
   },
   {
-    owner: 'tomas', title: 'Paper Boats', year: 2024, runtime: 11,
+    owner: 'tomas', title: 'Paper Boats', year: 2024, runtime: 665, country: 'Mexico',
     url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
     logline: 'Two brothers race paper boats down a flooded street while their parents argue about leaving the city.',
     credits: [['Director', 'tomas'], ['Producer', 'tomas'], ['Cinematographer', 'eli_dp'], ['Editor', 'Lucía Fernández'], ['Gaffer / Lighting', 'Marco Pini'], ['Composer', 'jonah_sound']],
   },
   {
-    owner: 'ada_writes', title: 'Snowblind', year: 2025, runtime: 18,
+    owner: 'ada_writes', title: 'Snowblind', year: 2025, runtime: 1120, country: 'Sweden',
     url: 'https://www.youtube.com/watch?v=R6MlUcmOul8',
     logline: 'A night-shift radio host starts receiving calls from her brother, who has been missing for a year.',
     credits: [['Director', 'ada_writes'], ['Writer', 'ada_writes'], ['Cinematographer', 'Henrik Sjöberg'], ['Editor', 'maya_cuts'], ['Colorist', 'maya_cuts'], ['Sound', 'jonah_sound'], ['Production Design / Art', 'ines']],
   },
   {
-    owner: 'filmschool', title: 'Low Tide', year: 2025, runtime: 9,
+    owner: 'filmschool', title: 'Low Tide', year: 2025, runtime: 571, country: 'Israel',
     url: 'https://www.youtube.com/watch?v=Y-rmzh0PI3c',
     logline: 'A graduation film about a lighthouse keeper\'s daughter and the summer the sea stopped coming back.',
     credits: [['Director', 'Yael Mizrahi'], ['Cinematographer', 'noa'], ['Editor', 'tomas'], ['Sound', 'jonah_sound'], ['Assistant Director', 'tomas']],
@@ -96,22 +105,22 @@ const bulletins = [
   {
     author: 'noa', kind: 'crew_call', title: 'Gaffer + grip for a 3-day thesis shoot in Jaffa',
     description: 'We are shooting the bakery scenes for my thesis film in a real bakery in Jaffa, mostly at night. Small, friendly crew of eight. Looking for a gaffer who is comfortable with practicals and small LED units, and a grip who can help with a dolly on a tight floor.\n\nMeals, transport from Tel Aviv and full credit. Small stipend for both roles.',
-    location: 'Tel Aviv-Yafo', start: 21, end: 23, comp: 'Stipend + meals', contact: 'noa@example.com', roles: ['Gaffer / Lighting', 'Assistant Director'],
+    country: 'Israel', city: 'Tel Aviv-Yafo', start: 21, end: 23, comp: 'Stipend + meals', contact: 'noa@example.com', roles: ['Gaffer / Lighting', 'Assistant Director'],
   },
   {
     author: 'filmschool', kind: 'crew_call', title: 'Graduation film season — sound, art and editing teams wanted',
     description: 'Our graduating class is shooting six short films between November and January. Each production is looking for location sound, art department and post-production help. A great way to build your reel and meet next year\'s directors.\n\nAll productions follow our school safety and working-hours policy.',
-    location: 'Haifa', start: 10, end: 75, comp: 'Credit + meals, travel covered', contact: 'productions@example.edu', roles: ['Sound', 'Production Design / Art', 'Editor'],
+    country: 'Israel', city: 'Haifa', start: 10, end: 75, comp: 'Credit + meals, travel covered', contact: 'productions@example.edu', roles: ['Sound', 'Production Design / Art', 'Editor'],
   },
   {
     author: 'eli_dp', kind: 'available', title: 'DP with 16mm kit, free for shorts in December',
     description: 'I will be in Tel Aviv and Haifa for most of December and have a 16mm package with me (Arri SR2, a set of Zeiss primes, a small LED kit). Happy to shoot shorts, music videos or tests. Especially interested in projects that want to shoot on film for the first time.',
-    location: 'Tel Aviv / Haifa', start: 32, end: 60, comp: 'Rate negotiable for students', contact: 'Message me via my profile', roles: ['Cinematographer', 'Gaffer / Lighting'],
+    country: 'Israel', city: 'Tel Aviv', start: 32, end: 60, comp: 'Rate negotiable for students', contact: 'Message me via my profile', roles: ['Cinematographer', 'Gaffer / Lighting'],
   },
   {
     author: 'tomas', kind: 'crew_call', title: 'Music video — 1 day, need an editor with colour skills',
     description: 'One-day music video shoot for a local band. We already have a DP and a director. Looking for an editor who can also grade, ideally in DaVinci Resolve. Remote post is fine.',
-    location: 'Remote', start: null, end: null, comp: 'Paid', contact: 'tomas@example.com', roles: ['Editor', 'Colorist'],
+    remote: true, start: null, end: null, comp: 'Paid', contact: 'tomas@example.com', roles: ['Editor', 'Colorist'],
   },
 ];
 
@@ -165,7 +174,7 @@ async function main() {
   const db = await openDb(config.databaseUrl);
   await migrate(db);
   if (reset && !config.databaseUrl.startsWith('pglite://')) {
-    await db.exec('TRUNCATE users, films, credits, film_views, recommendations, board_posts, board_post_roles, set_photos, reports, blocks, audit_log, sessions, email_tokens, rate_limits RESTART IDENTITY CASCADE');
+    await db.exec('TRUNCATE users, films, credits, film_views, recommendations, board_posts, board_post_roles, set_photos, reports, blocks, audit_log, sessions, email_tokens, rate_limits, notifications, messages, conversations, verification_requests RESTART IDENTITY CASCADE');
   }
   if ((await db.one('SELECT COUNT(*) AS n FROM users')).n > 0) {
     console.error('The database already has members. Run `npm run seed -- --reset` to start over.');
@@ -190,9 +199,27 @@ async function main() {
     const passwordHash = hashPassword(DEMO_PASSWORD);
     for (const [username, name, status, crafts, location, school, letterboxd, bio] of people) {
       const row = await tx.one(
-        `INSERT INTO users (username, email, password_hash, display_name, status, crafts, location, school, letterboxd, bio, role, email_verified_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, now()) RETURNING id`,
-        [username, `${username}@example.com`, passwordHash, name, status, crafts, location, school, letterboxd, bio, username === ADMIN ? 'admin' : 'member'],
+        `INSERT INTO users (username, email, password_hash, first_name, last_name, display_name, status, crafts, location, school,
+           institution_id, affiliation, affiliation_verified_at, letterboxd, bio, role, email_verified_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (SELECT id FROM institutions WHERE lower(name) = lower($10)), $11,
+           CASE WHEN $12 THEN now() END, $13, $14, $15, now()) RETURNING id`,
+        [
+          username,
+          `${username}@example.com`,
+          passwordHash,
+          name.split(' ')[0],
+          name.split(' ').slice(1).join(' '),
+          name,
+          status,
+          crafts,
+          location,
+          school,
+          school ? (affiliations[username]?.[0] ?? null) : null,
+          Boolean(affiliations[username]?.[1]),
+          letterboxd,
+          bio,
+          username === ADMIN ? 'admin' : 'member',
+        ],
       );
       ids[username] = row.id;
     }
@@ -201,20 +228,26 @@ async function main() {
     for (const [i, f] of films.entries()) {
       const video = parseVideoUrl(f.url);
       const row = await tx.one(
-        `INSERT INTO films (owner_id, title, year, runtime_min, logline, video_url, provider, video_id, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() - make_interval(days => $9)) RETURNING id`,
-        [ids[f.owner], f.title, f.year, f.runtime, f.logline, f.url, video.provider, video.id, (films.length - i) * 2],
+        `INSERT INTO films (owner_id, title, year, runtime_seconds, country, logline, video_url, provider, video_id, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() - make_interval(days => $10)) RETURNING id`,
+        [ids[f.owner], f.title, f.year, f.runtime, f.country, f.logline, f.url, video.provider, video.id, (films.length - i) * 2],
       );
       filmIds[f.title] = row.id;
       for (const [pos, [role, who]] of f.credits.entries()) {
         const user = people.find((p) => p[0] === who);
-        await tx.query('INSERT INTO credits (film_id, role, user_id, name, position) VALUES ($1, $2, $3, $4, $5)', [
-          row.id,
-          role,
-          user ? ids[who] : null,
-          user ? user[1] : who,
-          pos,
-        ]);
+        // One credit is left waiting for confirmation, to show the approval flow.
+        const pending = user && f.title === 'Low Tide' && who === 'jonah_sound';
+        const credit = await tx.one(
+          'INSERT INTO credits (film_id, role, user_id, name, position, status, added_by) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id',
+          [row.id, role, user ? ids[who] : null, user ? user[1] : who, pos, user ? (pending ? 'pending' : 'confirmed') : 'unregistered', ids[f.owner]],
+        );
+        if (pending) {
+          await tx.query(
+            `INSERT INTO notifications (user_id, kind, actor_id, subject_type, subject_id, message)
+             VALUES ($1, 'credit_request', $2, 'credit', $3, $4)`,
+            [ids[who], ids[f.owner], credit.id, `Harbour Film School credited you as ${role} on “${f.title}”. Is that you?`],
+          );
+        }
       }
     }
 
@@ -243,9 +276,9 @@ async function main() {
 
     for (const b of bulletins) {
       const row = await tx.one(
-        `INSERT INTO board_posts (author_id, kind, title, description, location, start_date, end_date, compensation, contact)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-        [ids[b.author], b.kind, b.title, b.description, b.location, daysFromNow(b.start), daysFromNow(b.end), b.comp, b.contact],
+        `INSERT INTO board_posts (author_id, kind, title, description, country, city, is_remote, start_date, end_date, compensation, contact)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+        [ids[b.author], b.kind, b.title, b.description, b.country || '', b.city || '', Boolean(b.remote), daysFromNow(b.start), daysFromNow(b.end), b.comp, b.contact],
       );
       for (const role of b.roles) await tx.query('INSERT INTO board_post_roles (post_id, role) VALUES ($1, $2)', [row.id, role]);
     }

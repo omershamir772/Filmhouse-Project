@@ -50,6 +50,12 @@ See **[SECURITY.md](SECURITY.md)** for how members are protected, how to report 
 
 **Homepage.** "Popular today" and "This week's programme" rank films by unique daily viewers plus recommendations. One recommendation counts as much as 10 views, and refreshing a page doesn't add views. The homepage also shows the latest recommendation, recent set photos and new bulletins.
 
+**Direct messages.** 1-on-1 conversations, reached from Messages in the navigation (with an unread badge), **Send DM** on profiles, and **Send DM** next to the contact details on every bulletin. A message started from a bulletin or film keeps that context. New messages arrive without reloading. Blocking, rate limits and reporting all apply.
+
+**Credits you confirm.** Tagging a member sends them a notification to confirm or decline. A credit appears on their filmography only once they confirm. Crew who aren't on FilmHouse are entered as plain-text **Unregistered crew**, so uploads are never blocked. See [docs/PRODUCT_DECISIONS.md](docs/PRODUCT_DECISIONS.md) for the open policy questions.
+
+**Institutions and verification.** Members can set an optional institution and their connection to it: Current Student, Graduated / Alumni, or Teaching / Faculty. They can then request verification. A moderator approves it from `/admin`, which adds a **Verified** badge.
+
 **3D world map (`/map`).** A rotatable globe of film schools, cinematheques and festivals:
 - crisp Natural Earth borders, with country labels that never overlap
 - filters, search and fly-to

@@ -5,23 +5,28 @@
     <p class="bulletin-kind"><%= POST_TYPES[post.kind] %></p>
     <h1 class="display"><%= post.title %></h1>
     <p class="bulletin-meta">
-      <span>📅 <%= fmtRange(post.start_date, post.end_date) %></span>
-      <% if (post.location) { %><span>📍 <%= post.location %></span><% } %>
-      <% if (post.compensation) { %><span>💰 <%= post.compensation %></span><% } %>
+      <span><%= fmtRange(post.start_date, post.end_date) %></span>
+      <% if (postPlace(post)) { %><span><%= postPlace(post) %></span><% } %>
+      <% if (post.compensation) { %><span><%= post.compensation %></span><% } %>
     </p>
     <p class="chips"><% post.roles.forEach(function (r) { %><a class="chip" href="/board?role=<%= encodeURIComponent(r) %>"><%= r %></a><% }) %></p>
     <div class="prose">
       <% paragraphs(post.description).forEach(function (p) { %><p><%= p %></p><% }) %>
     </div>
     <footer class="bulletin-footer">
-      <p>Pinned by <a href="/u/<%= post.username %>"><strong><%= post.display_name %></strong></a> <span class="badge badge-<%= post.author_status.toLowerCase() %>"><%= post.author_status %></span> · <%= timeAgo(post.created_at) %></p>
-      <% if (currentUser && currentUser.email_verified_at) { %>
-        <p><strong>Contact:</strong> <%= post.contact || 'No contact details given — reach out via their profile.' %></p>
-      <% } else if (currentUser) { %>
-        <p>Confirm your email to see contact details.</p>
-      <% } else { %>
-        <p><a href="/login?next=/board/<%= post.id %>">Sign in</a> to see contact details.</p>
-      <% } %>
+      <p>Posted by <a href="/u/<%= post.username %>"><strong><%= post.display_name %></strong></a> <span class="badge badge-<%= post.author_status.toLowerCase() %>"><%= post.author_status %></span> · <%= timeAgo(post.created_at) %></p>
+      <div class="contact-row">
+        <% if (currentUser && currentUser.email_verified_at) { %>
+          <p><strong>Contact:</strong> <%= post.contact || 'Send a DM to get in touch.' %></p>
+        <% } else if (currentUser) { %>
+          <p>Confirm your email to see contact details.</p>
+        <% } else { %>
+          <p><a href="/login?next=/board/<%= post.id %>">Sign in</a> to see contact details.</p>
+        <% } %>
+        <% if (!currentUser || currentUser.id !== post.author_id) { %>
+          <a class="btn btn-small" href="<%= currentUser ? '/messages/' + encodeURIComponent(post.username) + '?post=' + post.id : '/login?next=' + encodeURIComponent('/board/' + post.id) %>">Send DM</a>
+        <% } %>
+      </div>
       <% if (post.hidden_at) { %><p class="notice notice-error">This bulletin has been hidden by a moderator.</p><% } %>
       <% if (currentUser && currentUser.id !== post.author_id) { %><p class="small"><a href="/report?type=post&amp;id=<%= post.id %>">Report this bulletin</a></p><% } %>
       <% if (currentUser && currentUser.id === post.author_id) { %>

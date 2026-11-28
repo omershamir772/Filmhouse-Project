@@ -1,10 +1,10 @@
 <%- include('../partials/head') %>
 <section class="wrap medium page-pad">
-  <p class="eyebrow"><%= film ? 'Re-edit' : 'New reel' %></p>
+  <p class="eyebrow"><%= film ? 'Edit film' : 'New film' %></p>
   <h1 class="display"><%= film ? 'Edit ' + film.title : 'Add a film' %></h1>
-  <p class="lead">Embed your film from YouTube or Vimeo, then credit the people who made it. Tag members with <code>@username</code> so the credit links to their profile.</p>
+  <p class="lead">Embed your film from YouTube or Vimeo, then credit the people who made it. Members you tag are asked to confirm before the credit appears on their filmography.</p>
   <%- include('../partials/errors') %>
-  <form method="post" action="<%= film ? '/films/' + film.id : '/films' %>" class="card form">
+  <form method="post" action="<%= film ? '/films/' + film.id : '/films' %>" class="card form" data-film-form>
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <fieldset>
       <legend>The film</legend>
@@ -16,9 +16,18 @@
         <span class="hint">We embed your film rather than hosting it. Unlisted links work too.</span>
       </label>
       <div class="video-preview" hidden></div>
-      <div class="row">
+      <div class="row row-3">
         <label>Year <input type="number" name="year" value="<%= form.year || '' %>" min="1888" max="<%= new Date().getFullYear() + 1 %>"></label>
-        <label>Runtime (minutes) <input type="number" name="runtime_min" value="<%= form.runtime_min || '' %>" min="1" max="999"></label>
+        <label>Runtime
+          <input name="runtime" value="<%= form.runtime || '' %>" placeholder="MM:SS" inputmode="numeric" pattern="(\d{1,2}:)?\d{1,3}:[0-5]\d|\d{1,3}" maxlength="9" data-runtime>
+          <span class="hint" data-runtime-status>Filled in from the link when possible.</span>
+        </label>
+        <label>Country of production
+          <select name="country">
+            <option value="">— Choose —</option>
+            <% COUNTRIES.forEach(function (c) { %><option <%= form.country === c ? 'selected' : '' %>><%= c %></option><% }) %>
+          </select>
+        </label>
       </div>
       <label>Logline
         <textarea name="logline" rows="3" maxlength="400" placeholder="One or two sentences. What is it about?"><%= form.logline || '' %></textarea>
@@ -27,40 +36,19 @@
 
     <fieldset class="credits-editor">
       <legend>Credits</legend>
-      <p class="hint">Every film must credit a <strong>Director</strong>, <strong>Cinematographer</strong> and <strong>Editor</strong>. Add as many other crew as you like.</p>
-      <datalist id="members">
-        <% members.forEach(function (m) { %><option value="@<%= m.username %>"><%= m.display_name %></option><% }) %>
-      </datalist>
+      <p class="hint">Every film needs a <strong>Director</strong>, <strong>Cinematographer</strong> and <strong>Editor</strong>. Start typing to find FilmHouse members — check the school and photo to pick the right person. Not on FilmHouse yet? Just type their name; they'll show as <em>Unregistered crew</em>.</p>
       <div class="credit-rows" data-credit-rows>
-        <% rows.forEach(function (row) { %>
-          <div class="credit-row">
-            <select name="credit_role" aria-label="Role">
-              <option value="">Role…</option>
-              <% ALL_ROLES.forEach(function (r) { %><option value="<%= r %>" <%= row.role === r ? 'selected' : '' %>><%= r %><%= REQUIRED_ROLES.includes(r) ? ' *' : '' %></option><% }) %>
-            </select>
-            <input name="credit_person" value="<%= row.person %>" list="members" placeholder="@username or full name" aria-label="Person" maxlength="80">
-            <button type="button" class="icon-button" data-remove-credit aria-label="Remove credit">×</button>
-          </div>
-        <% }) %>
+        <% rows.forEach(function (row) { %><%- include('../partials/credit-row', { row: row }) %><% }) %>
       </div>
-      <template id="credit-row-template">
-        <div class="credit-row">
-          <select name="credit_role" aria-label="Role">
-            <option value="">Role…</option>
-            <% ALL_ROLES.forEach(function (r) { %><option><%= r %></option><% }) %>
-          </select>
-          <input name="credit_person" list="members" placeholder="@username or full name" aria-label="Person" maxlength="80">
-          <button type="button" class="icon-button" data-remove-credit aria-label="Remove credit">×</button>
-        </div>
-      </template>
+      <template id="credit-row-template"><%- include('../partials/credit-row', { row: { role: '', custom_role: '', person: '', member: '' } }) %></template>
       <p class="chips add-credit">
         <span class="small muted">Add:</span>
         <% OPTIONAL_ROLES.slice(0, 6).forEach(function (r) { %><button type="button" class="chip chip-button" data-add-credit="<%= r %>">+ <%= r %></button><% }) %>
-        <button type="button" class="chip chip-button" data-add-credit="">+ Other</button>
+        <button type="button" class="chip chip-button" data-add-credit="Other">+ Other role</button>
       </p>
     </fieldset>
     <div class="form-actions">
-      <button class="btn btn-large" type="submit"><%= film ? 'Save changes' : 'Premiere it' %></button>
+      <button class="btn btn-large" type="submit"><%= film ? 'Save changes' : 'Publish film' %></button>
       <a href="<%= film ? '/films/' + film.id : '/films' %>">Cancel</a>
     </div>
   </form>

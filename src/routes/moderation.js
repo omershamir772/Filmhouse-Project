@@ -29,6 +29,10 @@ async function describeTarget(db, type, id) {
       const p = await db.one('SELECT id, author_id, caption, thumb_key, hidden_at FROM set_photos WHERE id = $1', [id]);
       return p && { owner_id: p.author_id, title: p.caption || 'Set photo', thumb_key: p.thumb_key, href: '/feed', hidden: Boolean(p.hidden_at) };
     }
+    case 'message': {
+      const m = await db.one('SELECT id, sender_id, body, hidden_at FROM messages WHERE id = $1', [id]);
+      return m && { owner_id: m.sender_id, title: `“${m.body.slice(0, 160)}${m.body.length > 160 ? '…' : ''}”`, href: '/admin', hidden: Boolean(m.hidden_at) };
+    }
     default:
       return null;
   }
@@ -42,9 +46,20 @@ function readTarget(src) {
 
 // ---------- Reporting (any verified member) ----------
 
+// Private content (direct messages) can only be reported by someone in that conversation.
+async function canSee(db, user, target) {
+  if (target.type !== 'message') return true;
+  const row = await db.one(
+    `SELECT 1 FROM messages m JOIN conversations c ON c.id = m.conversation_id
+     WHERE m.id = $1 AND $2 IN (c.user_a, c.user_b)`,
+    [target.id, user.id],
+  );
+  return Boolean(row);
+}
+
 router.get('/report', requireVerified, async (req, res, next) => {
   const target = readTarget(req.query);
-  const info = target && (await describeTarget(req.app.locals.db, target.type, target.id));
+  const info = target && (await canSee(req.app.locals.db, req.user, target)) && (await describeTarget(req.app.locals.db, target.type, target.id));
   if (!info) return next();
   res.render('moderation/report', { title: 'Report', target, info, reasons: REPORT_REASONS, label: REPORT_TARGETS[target.type].label, errors: [] });
 });
@@ -52,7 +67,7 @@ router.get('/report', requireVerified, async (req, res, next) => {
 router.post('/report', requireVerified, rateLimit('reportsPerUser', (req) => req.user.id), async (req, res, next) => {
   const db = req.app.locals.db;
   const target = readTarget(req.body);
-  const info = target && (await describeTarget(db, target.type, target.id));
+  const info = target && (await canSee(db, req.user, target)) && (await describeTarget(db, target.type, target.id));
   if (!info) return next();
   const reason = String(req.body.reason || '');
   const details = String(req.body.details || '').trim().slice(0, 2000);
@@ -95,8 +110,12 @@ router.get('/admin', requireAdmin, async (req, res) => {
       )
     : [];
   const log = await db.query('SELECT * FROM audit_log ORDER BY created_at DESC, id DESC LIMIT 50');
+  const verifications = await db.query(
+    `SELECT v.*, u.username, u.display_name, u.email FROM verification_requests v JOIN users u ON u.id = v.user_id
+     WHERE v.status = 'pending' ORDER BY v.created_at ASC LIMIT 100`,
+  );
   res.set('Cache-Control', 'no-store');
-  res.render('moderation/admin', { title: 'Moderation', reports, users, q, log, targets: REPORT_TARGETS });
+  res.render('moderation/admin', { title: 'Moderation', reports, users, q, log, verifications, targets: REPORT_TARGETS });
 });
 
 async function setHidden(db, type, id, hidden) {

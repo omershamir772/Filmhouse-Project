@@ -34,6 +34,7 @@ async function startApp(overrides = {}) {
   const config = {
     ...base,
     checkBreachedPasswords: false,
+    signupMinSeconds: 0,
     rateLimits: Object.fromEntries(Object.keys(base.rateLimits).map((k) => [k, GENEROUS])),
     ...overrides,
     rateLimits: { ...Object.fromEntries(Object.keys(base.rateLimits).map((k) => [k, GENEROUS])), ...(overrides.rateLimits || {}) },
@@ -113,16 +114,25 @@ class Client {
   }
 
   /** Sign up and (unless verify:false) confirm the email address. */
+  /** The anti-spam timestamp embedded in the sign-up form. */
+  async signupToken() {
+    const page = await this.get('/signup');
+    return page.text.match(/name="form_ts" value="([^"]+)"/)[1];
+  }
+
   async signup(username, { verify = true, display_name, status = 'Student' } = {}) {
-    const email = `${username}@example.com`;
+    const email = `${username}@example.com`.toLowerCase();
+    const [first_name, ...rest] = (display_name || `${username} Tester`).split(' ');
     const res = await this.post('/signup', {
       username,
       email,
-      display_name: display_name || username.toUpperCase(),
+      first_name,
+      last_name: rest.join(' ') || 'Tester',
       status,
       password: PASSWORD,
       age: 'yes',
       terms: 'yes',
+      form_ts: await this.signupToken(),
     });
     if (res.status !== 302) throw new Error(`signup failed: ${res.status} ${res.text.match(/<li>(.*?)<\/li>/)?.[1] || ''}`);
     if (verify) {

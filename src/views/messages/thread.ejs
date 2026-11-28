@@ -1,0 +1,42 @@
+<%- include('../partials/head') %>
+<section class="wrap medium page-pad">
+  <p class="small"><a href="/messages">← All messages</a></p>
+  <header class="thread-head">
+    <span class="avatar" aria-hidden="true"><%= initials(other.display_name) %></span>
+    <div>
+      <h1 class="thread-title"><a href="/u/<%= other.username %>"><%= other.display_name %></a></h1>
+      <p class="small muted">@<%= other.username %><% if (other.school) { %> · <%= affiliationLine(other, AFFILIATIONS) %><% } %></p>
+    </div>
+  </header>
+
+  <div class="thread" data-thread data-poll-url="/messages/<%= encodeURIComponent(other.username) %>/poll" aria-live="polite">
+    <% if (messages.length) { %>
+      <%- include('_messages', { messages: messages }) %>
+    <% } else { %>
+      <p class="empty thread-empty">This is the start of your conversation with <%= other.first_name || other.display_name %>.</p>
+    <% } %>
+  </div>
+  <span id="latest"></span>
+
+  <%- include('../partials/errors') %>
+  <% if (blocked) { %>
+    <p class="notice">You can't exchange messages with this member.</p>
+  <% } else if (!currentUser.email_verified_at) { %>
+    <p class="notice">Confirm your email address to send messages.</p>
+  <% } else { %>
+    <form method="post" action="/messages/<%= encodeURIComponent(other.username) %>" class="composer">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <% if (context) { %>
+        <input type="hidden" name="<%= context.type %>" value="<%= context.id %>">
+        <p class="message-context">About this <%= context.label.toLowerCase() %>: <a href="<%= context.href %>"><%= context.title %></a></p>
+      <% } %>
+      <label class="sr-only" for="message-body">Message</label>
+      <textarea id="message-body" name="body" rows="3" maxlength="4000" required placeholder="Write a message…" data-message-input><%= draft %></textarea>
+      <div class="composer-actions">
+        <span class="small muted">Be kind — <a href="/guidelines">community guidelines</a> apply to messages too.</span>
+        <button class="btn" type="submit">Send</button>
+      </div>
+    </form>
+  <% } %>
+</section>
+<%- include('../partials/foot') %>

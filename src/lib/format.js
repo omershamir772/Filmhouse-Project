@@ -63,4 +63,33 @@ function excerpt(text, words = 40) {
   return parts.length <= words ? parts.join(' ') : parts.slice(0, words).join(' ') + '…';
 }
 
-module.exports = { fmtDate, fmtRange, timeAgo, initials, paragraphs, excerpt };
+/** A member's crafts for display, with "Other" replaced by what they typed. */
+function craftLabels(user) {
+  return String(user.crafts || '')
+    .split(',')
+    .filter(Boolean)
+    .map((c) => (c === 'Other' && user.craft_other ? user.craft_other : c));
+}
+
+/** "Current Student · Sapir College" (or just the school), for profile lines and cards. */
+function affiliationLine(user, affiliations) {
+  if (!user.school) return '';
+  return user.affiliation ? `${affiliations[user.affiliation]} · ${user.school}` : user.school;
+}
+
+/** Where a bulletin is: "Remote / From home", "Haifa, Israel", or "" if unknown. */
+function postPlace(post) {
+  if (post.is_remote) return post.city || post.country ? `Remote / From home · ${[post.city, post.country].filter(Boolean).join(', ')}` : 'Remote / From home';
+  return [post.city, post.country].filter(Boolean).join(', ');
+}
+
+/** Seconds → "M:SS" or "H:MM:SS". */
+function fmtRuntime(seconds) {
+  if (!seconds) return '';
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = String(seconds % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+
+module.exports = { postPlace, craftLabels, affiliationLine, fmtRuntime, fmtDate, fmtRange, timeAgo, initials, paragraphs, excerpt };

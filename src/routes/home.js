@@ -33,7 +33,7 @@ router.get('/', async (req, res) => {
     db.one(
       `SELECT (SELECT COUNT(*) FROM users WHERE suspended_at IS NULL) AS members,
               (SELECT COUNT(*) FROM films WHERE hidden_at IS NULL) AS films,
-              (SELECT COUNT(*) FROM credits WHERE user_id IS NOT NULL) AS credits`,
+              (SELECT COUNT(*) FROM credits WHERE status = 'confirmed') AS credits`,
     ),
   ]);
   const newest = await withDirectors(db, newestRows);

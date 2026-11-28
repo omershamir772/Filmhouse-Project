@@ -1,0 +1,36 @@
+<%- include('../partials/head') %>
+<section class="wrap medium page-pad">
+  <p class="eyebrow">Your desk</p>
+  <h1 class="display">Notifications</h1>
+  <% if (items.length) { %>
+    <ul class="notification-list">
+      <% items.forEach(function (n) { %>
+        <li class="notification <%= n.read_at ? '' : 'is-unread' %>">
+          <p><%= n.message %></p>
+          <p class="small muted">
+            <% if (n.actor_username) { %><a href="/u/<%= n.actor_username %>"><%= n.actor_name %></a> · <% } %><%= timeAgo(n.created_at) %>
+            <% if (n.film_id) { %> · <a href="/films/<%= n.film_id %>"><%= n.film_title %></a><% } %>
+          </p>
+          <% if (n.kind === 'credit_request') { %>
+            <% if (n.credit_status === 'pending') { %>
+              <form method="post" action="/credits/<%= n.subject_id %>/respond" class="form-actions">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="btn btn-small" name="answer" value="confirm" type="submit">Confirm credit</button>
+                <button class="link-button" name="answer" value="decline" type="submit">That's not me</button>
+              </form>
+            <% } else if (n.credit_status === 'confirmed') { %>
+              <p class="small"><span class="badge badge-verified">Confirmed</span> It's on your filmography.</p>
+            <% } else if (n.credit_status === 'declined') { %>
+              <p class="small muted">You declined this credit.</p>
+            <% } %>
+          <% } else if (n.kind === 'verification_result') { %>
+            <p class="small"><a href="/settings/verification">View verification</a></p>
+          <% } %>
+        </li>
+      <% }) %>
+    </ul>
+  <% } else { %>
+    <p class="empty">Nothing here yet. When someone credits you on a film, you'll be asked to confirm it here.</p>
+  <% } %>
+</section>
+<%- include('../partials/foot') %>

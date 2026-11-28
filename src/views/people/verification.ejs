@@ -1,0 +1,37 @@
+<%- include('../partials/head') %>
+<section class="wrap medium page-pad">
+  <p class="small"><a href="/settings">← Back to your profile</a></p>
+  <p class="eyebrow">Institution verification</p>
+  <h1 class="display">Request verification</h1>
+  <p class="lead">A Verified badge shows crews and schools that you really study, graduated or teach where you say. A moderator checks every request by hand.</p>
+
+  <% if (currentUser.affiliation_verified_at) { %>
+    <div class="notice notice-ok"><span class="badge badge-verified">Verified</span> <%= AFFILIATIONS[currentUser.affiliation] %> · <%= currentUser.school %></div>
+  <% } else if (latest && latest.status === 'pending') { %>
+    <div class="notice">Your request (<%= AFFILIATIONS[latest.affiliation] %>, <%= latest.institution_name %>) was sent <%= timeAgo(latest.created_at) %> and is waiting for a moderator. We'll notify you when it's reviewed.</div>
+  <% } else if (!currentUser.school || !currentUser.affiliation) { %>
+    <div class="notice">First add your school or institution and how you're connected to it in <a href="/settings">your profile</a>.</div>
+  <% } else { %>
+    <% if (latest && latest.status === 'rejected') { %>
+      <div class="notice notice-error">Your last request couldn't be verified. You can send a new one with more details.</div>
+    <% } %>
+    <%- include('../partials/errors') %>
+    <form method="post" action="/settings/verification" class="card form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <p><strong><%= AFFILIATIONS[currentUser.affiliation] %></strong> · <%= currentUser.school %> <span class="badge badge-unverified">Unverified</span> <a class="small" href="/settings">Change</a></p>
+      <label>Institutional email address
+        <input type="email" name="institutional_email" value="<%= form.institutional_email || '' %>" placeholder="you@school.ac.il">
+        <span class="hint">An address at your school's domain is the quickest way to verify.</span>
+      </label>
+      <label>Link that shows your affiliation
+        <input type="url" name="evidence_url" value="<%= form.evidence_url || '' %>" placeholder="https://">
+        <span class="hint">e.g. a staff page, graduation programme, or school film credits that name you. Please don't send ID documents.</span>
+      </label>
+      <label>Anything else a moderator should know? <span class="hint">(optional)</span>
+        <textarea name="note" rows="3" maxlength="1000"><%= form.note || '' %></textarea>
+      </label>
+      <div class="form-actions"><button class="btn" type="submit">Send for review</button></div>
+    </form>
+  <% } %>
+</section>
+<%- include('../partials/foot') %>

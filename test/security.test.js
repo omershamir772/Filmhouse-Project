@@ -21,7 +21,7 @@ test.describe('accounts and sessions', () => {
 
   test('sign-up enforces password rules, age and terms, without revealing who has an account', async () => {
     const c = ctx.client();
-    const base = { username: 'newbie', email: 'newbie@example.com', display_name: 'New Bie', status: 'Student', age: 'yes', terms: 'yes' };
+    const base = { username: 'newbie', email: 'newbie@example.com', first_name: 'New', last_name: 'Bie', status: 'Student', age: 'yes', terms: 'yes', form_ts: await c.signupToken() };
     const short = await c.post('/signup', { ...base, password: 'short' });
     assert.strictEqual(short.status, 422);
     assert.match(short.text, /at least 10 characters/);
@@ -230,7 +230,8 @@ test.describe('rate limits, invite codes and read-only mode', () => {
       await assert.rejects(ctx.client().signup('no_code'), /invite-only/);
       const c = ctx.client();
       const res = await c.post('/signup', {
-        username: 'with_code', email: 'with_code@example.com', display_name: 'W', status: 'Student', password: PASSWORD, age: 'yes', terms: 'yes', invite: 'SEASIDE24',
+        username: 'with_code', email: 'with_code@example.com', first_name: 'W', last_name: 'C', status: 'Student', password: PASSWORD, age: 'yes', terms: 'yes', invite: 'SEASIDE24',
+        form_ts: await c.signupToken(),
       });
       assert.strictEqual(res.status, 302);
     } finally {

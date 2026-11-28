@@ -81,9 +81,13 @@ router.get('/settings/export.json', requireAuth, async (req, res) => {
   const id = req.user.id;
   const profile = { ...req.user };
   delete profile.password_hash;
+  const [messagesSent, verificationRequests] = await Promise.all([
+    db.query('SELECT conversation_id, body, context_type, context_id, created_at FROM messages WHERE sender_id = $1 ORDER BY id', [id]),
+    db.query('SELECT institution_name, affiliation, institutional_email, evidence_url, note, status, created_at FROM verification_requests WHERE user_id = $1', [id]),
+  ]);
   const [films, credits, recommendationsWritten, posts, photos, blocks, reports] = await Promise.all([
     db.query('SELECT * FROM films WHERE owner_id = $1 ORDER BY id', [id]),
-    db.query('SELECT c.role, c.name, f.id AS film_id, f.title FROM credits c JOIN films f ON f.id = c.film_id WHERE c.user_id = $1 ORDER BY f.id', [id]),
+    db.query('SELECT c.role, c.custom_role, c.name, c.status, f.id AS film_id, f.title FROM credits c JOIN films f ON f.id = c.film_id WHERE c.user_id = $1 ORDER BY f.id', [id]),
     db.query('SELECT * FROM recommendations WHERE author_id = $1 ORDER BY id', [id]),
     db.query(
       `SELECT p.*, (SELECT array_agg(role) FROM board_post_roles r WHERE r.post_id = p.id) AS roles FROM board_posts p WHERE author_id = $1 ORDER BY id`,
@@ -103,6 +107,8 @@ router.get('/settings/export.json', requireAuth, async (req, res) => {
     set_photos: photos.map((p) => ({ ...p, url: storage.url(p.image_key) })),
     blocked_users: blocks,
     reports_filed: reports,
+    messages_sent: messagesSent,
+    verification_requests: verificationRequests,
   };
   res.set('Content-Disposition', `attachment; filename="filmhouse-${req.user.username}.json"`);
   res.set('Cache-Control', 'no-store');
@@ -121,7 +127,7 @@ router.post('/settings/delete', requireAuth, async (req, res) => {
   const photos = await db.query('SELECT image_key, thumb_key FROM set_photos WHERE author_id = $1', [req.user.id]);
   await db.tx(async (tx) => {
     // Credits on other people's films stay, as a plain name, so their credit lists remain complete.
-    await tx.query('UPDATE credits SET user_id = NULL WHERE user_id = $1', [req.user.id]);
+    await tx.query("UPDATE credits SET user_id = NULL, status = 'unregistered' WHERE user_id = $1", [req.user.id]);
     await tx.query('UPDATE reports SET details = $1 WHERE target_type = $2 AND target_id = $3', ['[account deleted]', 'user', req.user.id]);
     await tx.query('DELETE FROM users WHERE id = $1', [req.user.id]);
   });

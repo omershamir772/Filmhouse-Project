@@ -12,12 +12,20 @@
         <span class="hint">FilmHouse is invite-only during the beta.</span>
       </label>
     <% } %>
-    <label>Your name
-      <input name="display_name" value="<%= form.display_name || '' %>" required maxlength="60" autocomplete="name">
-    </label>
+    <input type="hidden" name="form_ts" value="<%= formTs %>">
+    <%# Honeypot: hidden from people and screen readers; bots tend to fill it in. %>
+    <div class="hp" aria-hidden="true"><label>Company <input name="company" tabindex="-1" autocomplete="off"></label></div>
+    <div class="row">
+      <label>First name
+        <input name="first_name" value="<%= form.first_name || '' %>" required maxlength="40" autocomplete="given-name">
+      </label>
+      <label>Last name
+        <input name="last_name" value="<%= form.last_name || '' %>" required maxlength="40" autocomplete="family-name">
+      </label>
+    </div>
     <label>Username
-      <span class="input-prefix"><span>filmhouse/u/</span><input name="username" value="<%= form.username || '' %>" required pattern="[a-z0-9_]{3,24}" maxlength="24" autocomplete="username" title="3–24 lowercase letters, numbers or underscores"></span>
-      <span class="hint">Crew will tag you in credits as @username.</span>
+      <span class="input-prefix"><span>filmhouse/u/</span><input name="username" value="<%= form.username || '' %>" required pattern="(?=.{3,24}$)[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*" maxlength="24" autocomplete="username" autocapitalize="off" spellcheck="false" title="3–24 letters, numbers, underscores or dots"></span>
+      <span class="hint">Capitals are fine (e.g. OmerCohen). Crew will tag you in credits as @username.</span>
     </label>
     <label>Email
       <input type="email" name="email" value="<%= form.email || '' %>" required autocomplete="email">

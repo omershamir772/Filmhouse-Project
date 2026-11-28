@@ -33,6 +33,31 @@
     <% } %>
   </section>
 
+  <section class="section" id="verifications">
+    <header class="section-head"><h2 class="marquee-title">Verification requests (<%= verifications.length %>)</h2></header>
+    <% if (verifications.length) { %>
+      <div class="stack">
+        <% verifications.forEach(function (v) { %>
+          <article class="card report-card">
+            <p class="small muted">#<%= v.id %> · <a href="/u/<%= v.username %>"><%= v.display_name %></a> (@<%= v.username %>, <%= v.email %>) · <%= timeAgo(v.created_at) %></p>
+            <p><strong><%= AFFILIATIONS[v.affiliation] %></strong> · <%= v.institution_name %></p>
+            <% if (v.institutional_email) { %><p class="small">Institutional email: <strong><%= v.institutional_email %></strong></p><% } %>
+            <% if (v.evidence_url) { %><p class="small">Evidence: <a href="<%= v.evidence_url %>" target="_blank" rel="noopener noreferrer nofollow"><%= v.evidence_url %></a></p><% } %>
+            <% if (v.note) { %><p class="small">“<%= v.note %>”</p><% } %>
+            <form method="post" action="/admin/verifications/<%= v.id %>" class="form-actions">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="btn btn-small" name="action" value="approve" type="submit">Approve — show Verified</button>
+              <input name="reason" maxlength="300" placeholder="Reason if rejecting (sent to the member)" class="grow-input">
+              <button class="link-button danger" name="action" value="reject" type="submit">Reject</button>
+            </form>
+          </article>
+        <% }) %>
+      </div>
+    <% } else { %>
+      <p class="empty">No verification requests waiting.</p>
+    <% } %>
+  </section>
+
   <section class="section">
     <header class="section-head"><h2 class="marquee-title">Find a member</h2></header>
     <form method="get" action="/admin" class="filter-bar">

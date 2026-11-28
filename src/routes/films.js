@@ -7,7 +7,9 @@ const { wordCount } = require('../lib/text');
 const { parseCredits, creditFormRows, saveCredits } = require('../lib/credits');
 const { decorateFilm, creditsForFilm, groupCredits, withDirectors, recordView, viewerId } = require('../lib/films');
 const { blockedIds } = require('../lib/moderation');
-const { ALL_ROLES, MIN_RECOMMENDATION_WORDS } = require('../constants');
+const { fmtRuntime } = require('../lib/format');
+const { parseRuntime } = require('../lib/videoMeta');
+const { ALL_ROLES, MIN_RECOMMENDATION_WORDS, COUNTRIES } = require('../constants');
 
 const router = express.Router();
 const postLimit = rateLimit('postsPerUser', (req) => req.user.id);
@@ -32,15 +34,12 @@ function requireOwner(req, res, next) {
   res.status(403).render('error', { title: 'Not your reel', message: 'Only the person who added this film can change it.' });
 }
 
-async function memberOptions(db) {
-  return db.query('SELECT username, display_name FROM users WHERE suspended_at IS NULL ORDER BY display_name LIMIT 2000');
-}
-
 function readFilmForm(body) {
   return {
     title: String(body.title || '').trim(),
     year: body.year ? Number(body.year) : null,
-    runtime_min: body.runtime_min ? Number(body.runtime_min) : null,
+    runtime: String(body.runtime || '').trim(),
+    country: String(body.country || '').trim(),
     logline: String(body.logline || '').trim(),
     video_url: String(body.video_url || '').trim(),
   };
@@ -53,9 +52,11 @@ function validateFilm(form) {
   if (form.year !== null && !(Number.isInteger(form.year) && form.year >= 1888 && form.year <= thisYear + 1)) {
     errors.push(`Year should be between 1888 and ${thisYear + 1}.`);
   }
-  if (form.runtime_min !== null && !(Number.isInteger(form.runtime_min) && form.runtime_min > 0 && form.runtime_min < 1000)) {
-    errors.push('Runtime should be a number of minutes.');
+  form.runtime_seconds = parseRuntime(form.runtime);
+  if (Number.isNaN(form.runtime_seconds) || (form.runtime_seconds !== null && (form.runtime_seconds <= 0 || form.runtime_seconds > 24 * 3600))) {
+    errors.push('Runtime should look like 12:34 (minutes:seconds) or 1:02:03.');
   }
+  if (form.country && !COUNTRIES.includes(form.country)) errors.push('Pick the country of production from the list.');
   if (form.logline.length > 400) errors.push('Keep the logline under 400 characters.');
   if (form.video_url.length > 500) errors.push('That link is too long.');
   const video = parseVideoUrl(form.video_url);
@@ -64,8 +65,24 @@ function validateFilm(form) {
 }
 
 async function renderForm(res, status, locals) {
-  res.status(status).render('films/form', { members: await memberOptions(res.app.locals.db), errors: [], ...locals });
+  allowYouTubePlayerApi(res);
+  res.status(status).render('films/form', { errors: [], ...locals });
 }
+
+/**
+ * The film form reads a YouTube video's length through YouTube's official player API when no
+ * Data API key is configured. That script is allowed on this page only.
+ */
+function allowYouTubePlayerApi(res) {
+  const csp = res.get('Content-Security-Policy');
+  if (!csp) return;
+  res.set(
+    'Content-Security-Policy',
+    csp.replace("script-src 'self'", "script-src 'self' https://www.youtube.com").replace('frame-src ', 'frame-src https://www.youtube.com '),
+  );
+}
+
+const filmFormValues = (film) => ({ ...film, runtime: fmtRuntime(film.runtime_seconds) });
 
 function isCredited(film, credits, userId) {
   return film.owner_id === userId || credits.some((c) => c.user_id === userId);
@@ -81,7 +98,7 @@ router.get('/films', async (req, res) => {
      WHERE f.hidden_at IS NULL AND u.suspended_at IS NULL
        AND ($1 = '' OR f.title ILIKE '%' || $1 || '%' OR f.logline ILIKE '%' || $1 || '%'
             OR EXISTS (SELECT 1 FROM credits c WHERE c.film_id = f.id AND c.name ILIKE '%' || $1 || '%'))
-       AND ($2 = '' OR EXISTS (SELECT 1 FROM credits c WHERE c.film_id = f.id AND c.role = $2 AND c.user_id IS NOT NULL))
+       AND ($2 = '' OR EXISTS (SELECT 1 FROM credits c WHERE c.film_id = f.id AND c.role = $2 AND c.status = 'confirmed'))
      ORDER BY f.created_at DESC, f.id DESC LIMIT 60`,
     [q, role],
   );
@@ -89,7 +106,7 @@ router.get('/films', async (req, res) => {
 });
 
 router.get('/films/new', requireVerified, async (req, res) => {
-  const me = { role: 'Director', person: '@' + req.user.username };
+  const me = { role: 'Director', custom_role: '', person: req.user.display_name, member: req.user.username };
   await renderForm(res, 200, {
     title: 'Add a film',
     film: null,
@@ -108,11 +125,11 @@ router.post('/films', requireVerified, postLimit, async (req, res) => {
 
   const filmId = await db.tx(async (tx) => {
     const film = await tx.one(
-      `INSERT INTO films (owner_id, title, year, runtime_min, logline, video_url, provider, video_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-      [req.user.id, form.title, form.year, form.runtime_min, form.logline, form.video_url, video.provider, video.id],
+      `INSERT INTO films (owner_id, title, year, runtime_seconds, country, logline, video_url, provider, video_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, title`,
+      [req.user.id, form.title, form.year, form.runtime_seconds, form.country, form.logline, form.video_url, video.provider, video.id],
     );
-    await saveCredits(tx, film.id, credits);
+    await saveCredits(tx, film, credits, req.user);
     return film.id;
   });
   res.redirect(`/films/${filmId}`);
@@ -148,6 +165,7 @@ async function renderFilmPage(req, res, status, { recForm, recErrors = [] }) {
     recommendations,
     recRoles: [...new Set(credits.map((c) => c.role))],
     isCredited: Boolean(req.user && isCredited(film, credits, req.user.id)),
+    myPendingCredits: req.user ? credits.filter((c) => c.user_id === req.user.id && c.status === 'pending') : [],
     photos,
     recForm,
     recErrors,
@@ -161,7 +179,7 @@ router.get('/films/:id', loadFilm, async (req, res) => {
 
 router.get('/films/:id/edit', requireAuth, loadFilm, requireOwner, async (req, res) => {
   const credits = await creditsForFilm(req.app.locals.db, req.film.id);
-  await renderForm(res, 200, { title: `Edit ${req.film.title}`, film: req.film, form: req.film, rows: creditFormRows(credits) });
+  await renderForm(res, 200, { title: `Edit ${req.film.title}`, film: req.film, form: filmFormValues(req.film), rows: creditFormRows(credits) });
 });
 
 router.post('/films/:id', requireVerified, loadFilm, requireOwner, async (req, res) => {
@@ -175,10 +193,11 @@ router.post('/films/:id', requireVerified, loadFilm, requireOwner, async (req, r
   }
   await db.tx(async (tx) => {
     await tx.query(
-      `UPDATE films SET title = $1, year = $2, runtime_min = $3, logline = $4, video_url = $5, provider = $6, video_id = $7 WHERE id = $8`,
-      [form.title, form.year, form.runtime_min, form.logline, form.video_url, video.provider, video.id, req.film.id],
+      `UPDATE films SET title = $1, year = $2, runtime_seconds = $3, country = $4, logline = $5, video_url = $6, provider = $7, video_id = $8
+       WHERE id = $9`,
+      [form.title, form.year, form.runtime_seconds, form.country, form.logline, form.video_url, video.provider, video.id, req.film.id],
     );
-    await saveCredits(tx, req.film.id, credits);
+    await saveCredits(tx, { id: req.film.id, title: form.title }, credits, req.user);
   });
   res.redirect(`/films/${req.film.id}`);
 });

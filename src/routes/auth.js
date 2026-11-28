@@ -13,7 +13,8 @@ const {
   sha256,
 } = require('../lib/auth');
 const { consume, peek, rateLimit } = require('../lib/rateLimit');
-const { USERNAME_RE, slugifyUsername } = require('../lib/text');
+const { USERNAME_RE, cleanUsername } = require('../lib/text');
+const { formToken, looksHuman } = require('../lib/antispam');
 const { MEMBER_STATUSES } = require('../constants');
 
 const router = express.Router();
@@ -30,7 +31,8 @@ async function sendVerification(req, user) {
 }
 
 function renderSignup(res, status, form, errors) {
-  res.status(status).render('auth/signup', { title: 'Join FilmHouse', form, errors });
+  const formTs = formToken(res.app.locals.config.appSecret);
+  res.status(status).render('auth/signup', { title: 'Join FilmHouse', form, errors, formTs });
 }
 
 router.get('/signup', (req, res) => {
@@ -41,27 +43,35 @@ router.get('/signup', (req, res) => {
 router.post('/signup', rateLimit('signupPerIp', (req) => req.ip), async (req, res) => {
   const { db, config } = req.app.locals;
   const form = {
-    username: slugifyUsername(req.body.username),
+    username: cleanUsername(req.body.username),
     email: String(req.body.email || '').trim(),
-    display_name: String(req.body.display_name || '').trim(),
+    first_name: String(req.body.first_name || '').trim(),
+    last_name: String(req.body.last_name || '').trim(),
     status: req.body.status,
     invite: String(req.body.invite || '').trim(),
   };
   const password = String(req.body.password || '');
   const errors = [];
+  // Bots: answer vaguely, so the check can't be tuned against.
+  if (!looksHuman(req.body, config.appSecret, config.signupMinSeconds)) {
+    return renderSignup(res, 422, form, ['Something went wrong with that form. Please check your details and submit it again.']);
+  }
   if (config.inviteCodes.length && !config.inviteCodes.includes(form.invite)) {
     errors.push('FilmHouse is invite-only during the beta. Please enter a valid invite code.');
   }
-  if (!USERNAME_RE.test(form.username)) errors.push('Username must be 3–24 characters: lowercase letters, numbers or underscores.');
+  if (!USERNAME_RE.test(form.username)) {
+    errors.push('Username must be 3–24 characters: letters (upper or lower case), numbers, underscores, or dots between them.');
+  }
   if (!EMAIL_RE.test(form.email)) errors.push('Please enter a valid email address.');
-  if (!form.display_name || form.display_name.length > 60) errors.push('Please tell us your name (up to 60 characters).');
+  if (!form.first_name || form.first_name.length > 40) errors.push('Please enter your first name (up to 40 characters).');
+  if (!form.last_name || form.last_name.length > 40) errors.push('Please enter your last name (up to 40 characters).');
   if (!MEMBER_STATUSES.includes(form.status)) errors.push('Pick whether you are a student, freelancer, alumni or institution.');
   if (req.body.age !== 'yes') errors.push(`You must be at least ${config.minAge} to join FilmHouse.`);
   if (req.body.terms !== 'yes') errors.push('Please agree to the terms and community guidelines.');
   errors.push(...(await checkPassword(password, { username: form.username, email: form.email, checkBreached: config.checkBreachedPasswords })));
 
   if (!errors.length) {
-    const taken = await db.one('SELECT username FROM users WHERE lower(username) = $1 OR lower(email) = lower($2)', [form.username, form.email]);
+    const taken = await db.one('SELECT username FROM users WHERE lower(username) = lower($1) OR lower(email) = lower($2)', [form.username, form.email]);
     if (taken) {
       // Same message for both cases, so the form can't be used to find out who has an account.
       errors.push('That username or email is already in use. If it is yours, sign in or reset your password.');
@@ -69,10 +79,18 @@ router.post('/signup', rateLimit('signupPerIp', (req) => req.ip), async (req, re
   }
   if (errors.length) return renderSignup(res, 422, form, errors);
 
-  const user = await db.one(
-    `INSERT INTO users (username, email, password_hash, display_name, status) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-    [form.username, form.email, hashPassword(password), form.display_name, form.status],
-  );
+  let user;
+  try {
+    user = await db.one(
+      `INSERT INTO users (username, email, password_hash, first_name, last_name, display_name, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [form.username, form.email, hashPassword(password), form.first_name, form.last_name, `${form.first_name} ${form.last_name}`, form.status],
+    );
+  } catch (err) {
+    // Two sign-ups racing for the same name: the case-insensitive unique index decides.
+    if (err.code !== '23505') throw err;
+    return renderSignup(res, 422, form, ['That username or email is already in use. If it is yours, sign in or reset your password.']);
+  }
   await sendVerification(req, user);
   await createSession(req, res, user.id);
   res.redirect('/settings?welcome=1');
@@ -93,7 +111,7 @@ router.post('/login', rateLimit('loginPerIp', (req) => req.ip), async (req, res)
   if (!(await peek(db, accountKey, config.rateLimits.loginFailuresPerAccount)).allowed) {
     return fail('Too many failed attempts for this account. Wait 15 minutes, or reset your password.', 429);
   }
-  const user = await db.one('SELECT * FROM users WHERE lower(username) = lower($1) OR lower(email) = lower($1)', [login]);
+  const user = await db.one('SELECT * FROM users WHERE lower(username) = lower($1) OR lower(email) = lower($1)', [cleanUsername(login)]);
   // verifyPassword runs even when there's no such user, so timing doesn't reveal who has an account.
   const ok = verifyPassword(String(req.body.password || ''), user && user.password_hash);
   if (!user || !ok) {

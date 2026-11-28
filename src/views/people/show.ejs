@@ -8,13 +8,20 @@
       <p class="profile-meta">
         <span class="badge badge-<%= profile.status.toLowerCase() %>"><%= profile.status %></span>
         <% if (profile.location) { %><span>📍 <%= profile.location %></span><% } %>
-        <% if (profile.school) { %><span>🎓 <%= profile.school %></span><% } %>
+        <% if (profile.school) { %>
+          <span>🎓 <%= affiliationLine(profile, AFFILIATIONS) %>
+            <% if (profile.affiliation_verified_at) { %><span class="badge badge-verified" title="Affiliation checked by FilmHouse moderators">Verified</span><% } else { %><span class="badge badge-unverified" title="Not yet checked by FilmHouse">Unverified</span><% } %>
+          </span>
+        <% } %>
       </p>
-      <% if (crafts.length) { %><p class="chips"><% crafts.forEach(function (c) { %><a class="chip" href="/people?craft=<%= encodeURIComponent(c) %>"><%= c %></a><% }) %></p><% } %>
+      <% if (crafts.length) { %><p class="chips"><% crafts.forEach(function (c, i) { %><a class="chip" href="/people?craft=<%= encodeURIComponent(c) %>"><%= craftNames[i] %></a><% }) %></p><% } %>
       <p class="profile-links">
         <% if (profile.letterboxd) { %><a class="letterboxd" href="https://letterboxd.com/<%= profile.letterboxd %>/" rel="noopener noreferrer" target="_blank"><span class="lb-dots" aria-hidden="true"><i></i><i></i><i></i></span> Letterboxd</a><% } %>
         <% if (profile.website) { %><a href="<%= profile.website %>" rel="noopener noreferrer nofollow" target="_blank">Website ↗</a><% } %>
         <% if (isMe) { %><a class="btn btn-ghost btn-small" href="/settings">Edit profile</a><% } %>
+        <% if (!isMe) { %>
+          <a class="btn btn-small" href="<%= currentUser ? '/messages/' + encodeURIComponent(profile.username) : '/login?next=' + encodeURIComponent('/u/' + profile.username) %>">Send DM</a>
+        <% } %>
         <% if (currentUser && !isMe) { %>
           <form method="post" action="/u/<%= profile.username %>/block" class="inline" <%- iBlocked ? '' : 'data-confirm="Block this person? You won\'t see their posts, and they won\'t be able to recommend your films."' %>>
             <input type="hidden" name="_csrf" value="<%= csrfToken %>">
